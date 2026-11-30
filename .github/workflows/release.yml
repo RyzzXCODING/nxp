@@ -1,0 +1,132 @@
+name: Release No XP Cost
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Build with Gradle Wrapper
+        run: ./gradlew clean build --no-daemon
+
+      - name: Validate production JAR
+        run: |
+          JAR="build/libs/noxpcost-2.0.0-mc26.3.jar"
+          if [ ! -f "$JAR" ] || [ ! -s "$JAR" ]; then
+            echo "::error::Production JAR not found or empty: $JAR"
+            exit 1
+          fi
+          case "$JAR" in
+            *-sources.jar|*-javadoc.jar)
+              echo "::error::Refusing to package sources/javadoc jar as the production artifact"
+              exit 1
+              ;;
+          esac
+          # Verify fabric.mod.json is present inside the production JAR
+          if ! unzip -l "$JAR" | grep -q 'fabric.mod.json'; then
+            echo "::error::fabric.mod.json missing from production JAR"
+            exit 1
+          fi
+          MOD_JSON="$(unzip -p "$JAR" fabric.mod.json)"
+          echo "$MOD_JSON" | grep -q '"id": "noxpcost"' || {
+            echo "::error::Incorrect mod ID in fabric.mod.json"
+            exit 1
+          }
+          echo "$MOD_JSON" | grep -q '"minecraft": "~26.3"' || {
+            echo "::error::Missing/incorrect Minecraft version in fabric.mod.json"
+            exit 1
+          }
+          unzip -l "$JAR" | grep -qE 'mixin/(AnvilScreenHandlerMixin|EnchantmentScreenHandlerMixin)\.class' || {
+            echo "::error::Required Mixin classes missing from production JAR"
+            exit 1
+          }
+
+      - name: Upload production JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: No-XP-Cost-MC-26.3
+          path: build/libs/noxpcost-2.0.0-mc26.3.jar
+          retention-days: 30
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Download production JAR artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: No-XP-Cost-MC-26.3
+          path: release-artifacts
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          JAR="$(find release-artifacts -name '*.jar' | head -1)"
+          if [ -z "$JAR" ]; then
+            echo "::error::No production JAR found in artifact"
+            exit 1
+          fi
+          # Do not overwrite an existing release
+          if gh release view "$TAG" --json id -q '.id // empty' 2>/dev/null | grep -q .; then
+            echo "::notice::Release already exists for tag $TAG, skipping."
+            exit 0
+          fi
+          cat > /tmp/release-notes.md <<'EOF'
+No XP Cost 2.0.0 - Minecraft 26.3
+
+- Mod: No XP Cost (noxpcost)
+- Author: Alpoyy
+- License: CC0-1.0
+- Minecraft: 26.3
+- Fabric Loader: 0.20.1
+- Fabric API: 0.165.2+26.3
+- Java: 25 (required by Minecraft 26.3)
+- Package: dev.zet.noxpcost
+
+## What's changed
+
+- Ported No XP Cost to Minecraft 26.3 (Fabric Loader 0.20.1, Fabric API 0.165.2+26.3, Java 25).
+- Removes XP level consumption from Anvil operations (repairing, combining items, combining enchantments, renaming).
+- Removes XP level consumption from Enchanting Table selections.
+- The anvil still produces the correct output item; lapis lazuli is still consumed by the enchanting table.
+- The XP system remains fully functional for mob drops, mining, smelting, XP orbs, and other mods.
+
+## Installation
+
+1. Install Fabric Loader 0.20.1 and Fabric API 0.165.2+26.3 for Minecraft 26.3.
+2. Place noxpcost-2.0.0-mc26.3.jar in your mods folder.
+3. Launch the game.
+
+## Build
+
+Built with GitHub Actions using the Gradle Wrapper and Java 25.
+
+Download the production JAR below: noxpcost-2.0.0-mc26.3.jar
+EOF
+          gh release create "$TAG" \
+            --title "No XP Cost 2.0.0 - Minecraft 26.3" \
+            --notes-file /tmp/release-notes.md \
+            "$JAR"
+          echo "::notice::Release created for $TAG with asset $(basename "$JAR")"

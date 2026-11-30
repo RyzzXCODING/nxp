@@ -1,6 +1,6 @@
 # No XP Cost
 
-Mod Fabric untuk Minecraft **1.21.11** yang menghilangkan biaya XP (experience level)
+Mod Fabric untuk Minecraft **26.3** yang menghilangkan biaya XP (experience level)
 saat memakai **anvil** dan **enchanting table**. Perbaiki, gabungkan, ganti nama item
 di anvil, atau pilih enchant di meja enchant — level XP kamu tidak akan berkurang
 sama sekali. Lapis lazuli di enchanting table tetap terpakai seperti biasa.
@@ -11,20 +11,24 @@ Dibuat oleh **Alpoyy**.
 
 Mod ini pakai **Mixin** (lewat Fabric Loader), bukan ubah file Minecraft asli:
 
-- `AnvilScreenHandlerMixin` → mencegat method `onTakeOutput` di anvil, membatalkan
-  pemanggilan `addExperienceLevels()` yang biasanya mengurangi XP saat kamu
-  mengambil hasil dari anvil.
-- `EnchantmentScreenHandlerMixin` → mencegat method `onButtonClick` di enchanting
-  table, membatalkan pemanggilan `addExperienceLevels()` yang biasanya mengurangi
-  XP saat kamu memilih salah satu opsi enchant.
+- `AnvilScreenHandlerMixin` → mencegat `AnvilMenu#onTake`, membatalkan pemanggilan
+  `giveExperienceLevels()` yang biasanya mengurangi XP saat kamu mengambil hasil
+  dari anvil.
+- `EnchantmentScreenHandlerMixin` → mencegat `Player#onEnchantmentPerformed`,
+  menolak biaya XP saat kamu memilih salah satu opsi enchant.
 
-Redirect-nya di-scope hanya ke dua method itu, jadi XP yang kamu dapat dari hal lain
-(membunuh mob, menambang, dll) tidak ikut terpengaruh.
+Mixin-nya di-scope hanya ke dua hal itu, jadi XP yang kamu dapat dari hal lain
+(membunuh mob, menambang, melebur, dll) tidak ikut terpengaruh.
+
+Sistem XP tetap normal: XP dari mob drop, penambangan, melebur, dan XP orb
+berjalan seperti biasa.
 
 ## Build
 
-Butuh **Java 21** dan koneksi internet (Gradle akan download Minecraft, Yarn
-mappings, Fabric Loader, dan Fabric API saat build pertama).
+Butuh **Java 25** (dibutuhkan Minecraft 26.3) dan koneksi internet (Gradle
+Wrapper akan download Minecraft, Fabric Loader, dan Fabric API saat build
+pertama). Minecraft 26.3 tidak lagi menggunakan obfusasi, jadi tidak perlu
+Yarn mappings.
 
 ```bash
 # Linux / macOS
@@ -34,37 +38,23 @@ mappings, Fabric Loader, dan Fabric API saat build pertama).
 gradlew.bat build
 ```
 
-> Project ini belum menyertakan `gradlew` (Gradle Wrapper binary) karena dibuat
-> tanpa akses internet. Sebelum build pertama, jalankan sekali di komputer yang
-> ada Gradle terinstall dan terhubung internet:
-> ```bash
-> gradle wrapper --gradle-version 8.11
-> ```
-> Setelah itu `gradlew` / `gradlew.bat` akan muncul dan bisa dipakai seperti biasa.
-> Alternatifnya, buka folder ini langsung di IntelliJ IDEA dengan plugin
-> **Fabric** / **Minecraft Development**, lalu biarkan Gradle sync — IDE akan
-> otomatis urus semuanya.
-
-Hasil `.jar` ada di `build/libs/noxpcost-1.0.0.jar` — tinggal taruh di folder
-`mods` instance Fabric kamu (butuh **Fabric Loader** + **Fabric API** versi
-1.21.11 terpasang juga).
+Hasil `.jar` ada di `build/libs/noxpcost-2.0.0-mc26.3.jar` — tinggal taruh di
+folder `mods` instance Fabric kamu (butuh **Fabric Loader 0.20.1** +
+**Fabric API 0.165.2+26.3** terpasang juga).
 
 ## Versi yang dipakai
 
 | Komponen       | Versi              |
-|----------------|---------------------|
-| Minecraft      | 1.21.11             |
-| Fabric Loader  | 0.18.1+             |
-| Fabric API     | 0.140.0+1.21.11     |
-| Yarn mappings  | 1.21.11+build.4     |
-| Java           | 21                   |
+|----------------|--------------------|
+| Minecraft      | 26.3               |
+| Fabric Loader  | 0.20.1             |
+| Fabric API     | 0.165.2+26.3       |
+| Java           | 25                 |
+| Gradle (wrapper)| 9.7.0             |
+| Fabric Loom    | 1.18.4             |
+| Mod version    | 2.0.0-mc26.3       |
 
-Kalau Gradle bilang versi Yarn / Fabric API di atas sudah tidak ada (kadang
-build terbaru berubah), cek versi paling baru di:
-- https://fabricmc.net/develop/
-- https://modrinth.com/mod/fabric-api/versions
-
-lalu update angkanya di `gradle.properties`.
+Versi dicek dari sumber resmi (fabricmc.net dan Maven FabricMC) sebelum build.
 
 ## Struktur project
 
@@ -73,6 +63,8 @@ noxpcost/
 ├─ build.gradle
 ├─ settings.gradle
 ├─ gradle.properties
+├─ gradlew / gradlew.bat
+├─ gradle/wrapper/
 ├─ LICENSE
 └─ src/main/
    ├─ java/dev/zet/noxpcost/
@@ -84,8 +76,21 @@ noxpcost/
       ├─ fabric.mod.json
       ├─ noxpcost.mixins.json
       └─ assets/noxpcost/icon.png
+```
 
+## Cloud Build & Release (GitHub Actions)
 
-## Cloud Build (GitHub Actions)
+Source ini menyertakan `.github/workflows/release.yml`. Push ke branch `main`,
+atau buat tag versi (contoh `v2.0.0-mc26.3`), maka GitHub Actions akan:
 
-This source includes `.github/workflows/build.yml`. Push the project to a GitHub repository, then open **Actions → Build No XP Cost → Run workflow**. When the workflow finishes successfully, download the `noxpcost-minecraft-1.21.11` artifact containing the built JAR(s). The workflow uses Java 21 and Gradle 9.2.1.
+1. Build dengan Gradle Wrapper dan Java 25
+2. Validasi production JAR, `fabric.mod.json`, dan kelas Mixin
+3. Unggah artifact `No-XP-Cost-MC-26.3`
+4. Saat tag versi dipush, buat GitHub Release dan pasang production JAR
+
+Buka **Actions → Release No XP Cost → Run workflow** untuk memicu build secara
+manual. Jika berhasil, unduh artifact berisi `noxpcost-2.0.0-mc26.3.jar`.
+
+## Credits
+
+Dibuat oleh **Alpoyy**. Lisensi CC0-1.0.

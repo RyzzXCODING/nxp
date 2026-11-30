@@ -3,7 +3,7 @@
   "id": "noxpcost",
   "version": "${version}",
   "name": "No XP Cost",
-  "description": "Menghilangkan biaya XP (experience level) saat memakai anvil dan enchanting table. Dengan mod ini kamu bisa memperbaiki item, menggabungkan item, mengganti nama item di anvil, serta memberi enchant di enchanting table tanpa kehilangan experience level sedikit pun. Dibuat oleh Alpoyy.",
+  "description": "Menghilangkan biaya XP (experience level) saat memakai anvil dan enchanting table pada Minecraft 26.3. Dengan mod ini kamu bisa memperbaiki item, menggabungkan item, mengganti nama item di anvil, serta memberi enchant di enchanting table tanpa kehilangan experience level sedikit pun. Dibuat oleh Alpoyy.",
   "authors": [
     "Alpoyy"
   ],
@@ -20,9 +20,9 @@
     "noxpcost.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.18.1",
-    "minecraft": "~1.21.11",
-    "java": ">=21",
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
     "fabric-api": "*"
   }
 }

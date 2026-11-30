@@ -12,8 +12,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      production_jar: ${{ steps.validate.outputs.production_jar }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -28,7 +26,6 @@ jobs:
         run: ./gradlew clean build --no-daemon
 
       - name: Validate production JAR
-        id: validate
         run: |
           JAR="build/libs/noxpcost-2.0.0-mc26.3.jar"
           if [ ! -f "$JAR" ] || [ ! -s "$JAR" ]; then
@@ -47,22 +44,18 @@ jobs:
             exit 1
           fi
           MOD_JSON="$(unzip -p "$JAR" fabric.mod.json)"
-          # Verify mod ID
           echo "$MOD_JSON" | grep -q '"id": "noxpcost"' || {
             echo "::error::Incorrect mod ID in fabric.mod.json"
             exit 1
           }
-          # Verify Minecraft version declared
           echo "$MOD_JSON" | grep -q '"minecraft": "~26.3"' || {
             echo "::error::Missing/incorrect Minecraft version in fabric.mod.json"
             exit 1
           }
-          # Verify both Mixin classes are present
           unzip -l "$JAR" | grep -qE 'mixin/(AnvilScreenHandlerMixin|EnchantmentScreenHandlerMixin)\.class' || {
             echo "::error::Required Mixin classes missing from production JAR"
             exit 1
           }
-          echo "production_jar=$JAR" >> "$GITHUB_OUTPUT"
 
       - name: Upload production JAR artifact
         uses: actions/upload-artifact@v4
@@ -73,8 +66,7 @@ jobs:
 
   release:
     needs: build
-    if: >
-      success() && startsWith(github.ref, 'refs/tags/v')
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -102,16 +94,16 @@ jobs:
             exit 0
           fi
           cat > /tmp/release-notes.md <<'EOF'
-No XP Cost 2.0.0 — Minecraft 26.3
+No XP Cost 2.0.0 - Minecraft 26.3
 
-- **Mod:** No XP Cost (`noxpcost`)
-- **Author:** Alpoyy
-- **License:** CC0-1.0
-- **Minecraft:** 26.3
-- **Fabric Loader:** 0.20.1
-- **Fabric API:** 0.165.2+26.3
-- **Java:** 25 (required by Minecraft 26.3)
-- **Package:** dev.zet.noxpcost
+- Mod: No XP Cost (noxpcost)
+- Author: Alpoyy
+- License: CC0-1.0
+- Minecraft: 26.3
+- Fabric Loader: 0.20.1
+- Fabric API: 0.165.2+26.3
+- Java: 25 (required by Minecraft 26.3)
+- Package: dev.zet.noxpcost
 
 ## What's changed
 
@@ -124,17 +116,17 @@ No XP Cost 2.0.0 — Minecraft 26.3
 ## Installation
 
 1. Install Fabric Loader 0.20.1 and Fabric API 0.165.2+26.3 for Minecraft 26.3.
-2. Place `noxpcost-2.0.0-mc26.3.jar` in your `mods` folder.
+2. Place noxpcost-2.0.0-mc26.3.jar in your mods folder.
 3. Launch the game.
 
 ## Build
 
 Built with GitHub Actions using the Gradle Wrapper and Java 25.
 
-Download the production JAR below: `noxpcost-2.0.0-mc26.3.jar`
+Download the production JAR below: noxpcost-2.0.0-mc26.3.jar
 EOF
           gh release create "$TAG" \
-            --title "No XP Cost 2.0.0 — Minecraft 26.3" \
+            --title "No XP Cost 2.0.0 - Minecraft 26.3" \
             --notes-file /tmp/release-notes.md \
             "$JAR"
           echo "::notice::Release created for $TAG with asset $(basename "$JAR")"
